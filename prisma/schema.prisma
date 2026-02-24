@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String
+  role          Role      @default(USER)
+  storageUsed   BigInt    @default(0)
+  storageLimit  BigInt    @default(5368709120) // 5GB default
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  files         File[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+model File {
+  id            String      @id @default(cuid())
+  name          String
+  originalName  String
+  size          BigInt
+  mimeType      String
+  description   String?
+  tags          String[]
+  currentVersion Int        @default(1)
+  status        FileStatus  @default(ACTIVE)
+
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  versions      FileVersion[]
+  backups       FileBackup[]
+  replicas      FileReplica[]
+
+  @@map("files")
+}
+
+model FileVersion {
+  id            String    @id @default(cuid())
+  versionNumber Int
+  s3Key         String
+  s3Bucket      String
+  size          BigInt
+  checksum      String?
+  changeNote    String?
+  uploadedBy    String
+  createdAt     DateTime  @default(now())
+
+  fileId        String
+  file          File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, versionNumber])
+  @@map("file_versions")
+}
+
+model FileBackup {
+  id            String        @id @default(cuid())
+  s3Key         String
+  s3Bucket      String
+  region        String
+  status        BackupStatus  @default(PENDING)
+  backupType    BackupType    @default(MANUAL)
+  size          BigInt
+  completedAt   DateTime?
+  errorMessage  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  fileId        String
+  file          File          @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@map("file_backups")
+}
+
+model FileReplica {
+  id            String         @id @default(cuid())
+  s3Key         String
+  s3Bucket      String
+  region        String
+  status        ReplicaStatus  @default(PENDING)
+  size          BigInt
+  completedAt   DateTime?
+  errorMessage  String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  fileId        String
+  file          File           @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@map("file_replicas")
+}
+
+model AuditLog {
+  id          String    @id @default(cuid())
+  action      String
+  resource    String
+  resourceId  String?
+  details     Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("audit_logs")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum FileStatus {
+  ACTIVE
+  DELETED
+  ARCHIVED
+}
+
+enum BackupStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum ReplicaStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum BackupType {
+  MANUAL
+  AUTOMATIC
+}

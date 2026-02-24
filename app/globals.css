@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: #0B0F19;
+    --card: #0F1525;
+    --card-deep: #0D1220;
+    --border: #1A2338;
+    --blue: #00F0FF;
+    --purple: #7A5CFF;
+    --pink: #FF3CF7;
+    --text: #C7D0E0;
+    --muted: #8B9BB4;
+    --background: 222 47% 7%;
+    --foreground: 216 28% 88%;
+    --radius: 0.75rem;
+  }
+
+  * { @apply border-[#1A2338]; }
+  body { background-color: #0B0F19; color: #C7D0E0; }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #0D1220; }
+::-webkit-scrollbar-thumb { background: #1A2338; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(122,92,255,0.3); }
+
+/* Neon glow utilities */
+.glow-blue  { box-shadow: 0 0 24px rgba(0,240,255,0.15); }
+.glow-purple{ box-shadow: 0 0 24px rgba(122,92,255,0.2); }
+.glow-pink  { box-shadow: 0 0 24px rgba(255,60,247,0.15); }
+
+.text-glow-blue  { text-shadow: 0 0 14px rgba(0,240,255,0.6); }
+.text-glow-purple{ text-shadow: 0 0 14px rgba(122,92,255,0.6); }
+.text-glow-pink  { text-shadow: 0 0 14px rgba(255,60,247,0.6); }
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, #00F0FF 0%, #7A5CFF 50%, #FF3CF7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Neon border gradient */
+.neon-border {
+  border: 1px solid transparent;
+  background: linear-gradient(#0F1525, #0F1525) padding-box,
+              linear-gradient(135deg, rgba(0,240,255,0.3), rgba(122,92,255,0.3), rgba(255,60,247,0.3)) border-box;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fadeIn 0.25s ease-out; }
+
+@keyframes neonPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+.animate-neon-pulse { animation: neonPulse 2s ease-in-out infinite; }
+
+/* Upload drop zone */
+.drop-zone-active { border-color: #7A5CFF !important; background: rgba(122,92,255,0.05); }
