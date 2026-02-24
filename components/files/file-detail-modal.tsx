@@ -1,58 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   X,
   Download,
   Database,
-  RefreshCw,
   Trash2,
-  GitBranch,
   CheckCircle,
   Clock,
   AlertCircle,
-  Upload,
   MapPin,
+  History,
+  Upload,
 } from "lucide-react";
 import { formatBytes, formatDateTime } from "@/lib/utils";
 import { toast } from "sonner";
-import { VersionUploadModal } from "./version-upload-modal";
 
-interface FileVersion {
-  id: string;
-  versionNumber: number;
-  size: bigint;
-  changeNote?: string | null;
-  uploadedBy: string;
-  createdAt: Date;
+interface S3Version {
+  versionId: string;
+  lastModified: string;
+  size: number;
+  isLatest: boolean;
 }
 
 interface FileDetailModalProps {
   file: {
     id: string;
     name: string;
-    originalName: string;
-    size: bigint;
+    size: string;
     mimeType: string;
     description?: string | null;
     tags: string[];
-    currentVersion: number;
     createdAt: Date;
     updatedAt: Date;
-    versions: FileVersion[];
     backups: { id: string; status: string; region: string; createdAt: Date; s3Bucket: string }[];
-    replicas: { id: string; status: string; region: string; createdAt: Date; s3Bucket: string }[];
-    _count: { versions: number; backups: number; replicas: number };
+    _count: { backups: number };
+    replicaBucket: string | null;
   };
   onClose: () => void;
   onDelete: () => void;
-  onDownload: (version?: number) => void;
+  onDownload: () => void;
   onBackup: () => void;
-  onReplicate: () => void;
   onRefresh: () => void;
 }
 
-type Tab = "info" | "versions" | "backups" | "replicas";
+type Tab = "info" | "backups" | "versions";
 
 const statusIcon = {
   COMPLETED: <CheckCircle className="w-3.5 h-3.5" style={{ color: "#00F0FF" }} />,
@@ -74,18 +66,61 @@ export function FileDetailModal({
   onDelete,
   onDownload,
   onBackup,
-  onReplicate,
   onRefresh,
 }: FileDetailModalProps) {
   const [tab, setTab] = useState<Tab>("info");
-  const [showVersionUpload, setShowVersionUpload] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [versions, setVersions] = useState<S3Version[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const versionInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (tab === "versions" && versions.length === 0) {
+      fetchVersions();
+    }
+  }, [tab]);
+
+  async function fetchVersions() {
+    setVersionsLoading(true);
+    try {
+      const res = await fetch(`/api/files/${file.id}/versions`);
+      if (!res.ok) throw new Error("Failed to load versions");
+      const data = await res.json();
+      setVersions(data.versions);
+    } catch {
+      toast.error("Failed to load version history");
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
+  async function handleUploadNewVersion(e: React.ChangeEvent<HTMLInputElement>) {
+    const newFile = e.target.files?.[0];
+    if (!newFile) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", newFile);
+      const res = await fetch(`/api/files/${file.id}/versions`, { method: "POST", body: formData });
+      if (!res.ok) throw new Error("Upload failed");
+      toast.success("New version uploaded");
+      setVersions([]);
+      fetchVersions();
+      onRefresh();
+    } catch {
+      toast.error("Failed to upload new version");
+    } finally {
+      setUploading(false);
+      if (versionInputRef.current) versionInputRef.current.value = "";
+    }
+  }
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "info", label: "Info" },
-    { id: "versions", label: "Versions", count: file._count.versions },
     { id: "backups", label: "Backups", count: file._count.backups },
-    { id: "replicas", label: "Replicas", count: file._count.replicas },
+    { id: "versions", label: "Versions" },
   ];
 
   return (
@@ -112,33 +147,30 @@ export function FileDetailModal({
         {/* Action Buttons */}
         <div className="flex items-center gap-2 px-6 py-3 border-b flex-wrap" style={{ borderColor: "#1A2338" }}>
           <button
-            onClick={() => onDownload()}
+            onClick={onDownload}
             className="flex items-center gap-1.5 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-all hover:opacity-90"
             style={{ background: "linear-gradient(135deg,#7A5CFF,#FF3CF7)" }}
           >
             <Download className="w-3.5 h-3.5" /> Download
           </button>
           <button
-            onClick={() => { onBackup(); }}
+            onClick={onBackup}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border"
             style={{ background: "rgba(0,240,255,0.08)", borderColor: "rgba(0,240,255,0.2)", color: "#00F0FF" }}
           >
             <Database className="w-3.5 h-3.5" /> Backup
           </button>
           <button
-            onClick={() => { onReplicate(); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border"
-            style={{ background: "rgba(255,60,247,0.08)", borderColor: "rgba(255,60,247,0.2)", color: "#FF3CF7" }}
-          >
-            <RefreshCw className="w-3.5 h-3.5" /> Replicate
-          </button>
-          <button
-            onClick={() => setShowVersionUpload(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border"
+            onClick={() => versionInputRef.current?.click()}
+            disabled={uploading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border disabled:opacity-50"
             style={{ background: "rgba(122,92,255,0.08)", borderColor: "rgba(122,92,255,0.2)", color: "#7A5CFF" }}
           >
-            <Upload className="w-3.5 h-3.5" /> New Version
+            {uploading
+              ? <><span className="w-3 h-3 border-2 border-[#7A5CFF]/30 border-t-[#7A5CFF] rounded-full animate-spin" /> Uploading...</>
+              : <><Upload className="w-3.5 h-3.5" /> New Version</>}
           </button>
+          <input ref={versionInputRef} type="file" className="hidden" onChange={handleUploadNewVersion} />
           <button
             onClick={() => setConfirmDelete(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border ml-auto"
@@ -174,10 +206,9 @@ export function FileDetailModal({
           {tab === "info" && (
             <dl className="space-y-4">
               {[
-                { label: "File Name", value: file.originalName },
+                { label: "File Name", value: file.name },
                 { label: "File Size", value: formatBytes(Number(file.size)) },
                 { label: "MIME Type", value: file.mimeType },
-                { label: "Current Version", value: `V${file.currentVersion}` },
                 { label: "Uploaded", value: formatDateTime(file.createdAt) },
                 { label: "Last Modified", value: formatDateTime(file.updatedAt) },
                 ...(file.description ? [{ label: "Description", value: file.description }] : []),
@@ -187,6 +218,23 @@ export function FileDetailModal({
                   <dd className="text-sm text-white flex-1 break-all">{item.value}</dd>
                 </div>
               ))}
+
+              {/* Storage redundancy */}
+              <div className="pt-2 border-t" style={{ borderColor: "#1A2338" }}>
+                <p className="text-xs font-medium uppercase tracking-wider mb-3" style={{ color: "#8B9BB4" }}>Storage Redundancy</p>
+                {[
+                  { label: "Primary", bucket: file.s3Bucket, color: "#7A5CFF" },
+                  { label: "Backup", bucket: file.backups[0]?.s3Bucket ?? "Pending…", color: "#00F0FF" },
+                  { label: "Replica", bucket: file.replicaBucket ?? "Not configured", color: "#FF3CF7" },
+                ].map((r) => (
+                  <div key={r.label} className="flex items-center gap-3 mb-2">
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: r.color }} />
+                    <span className="text-xs w-14 shrink-0" style={{ color: "#8B9BB4" }}>{r.label}</span>
+                    <span className="text-xs text-white font-mono">{r.bucket}</span>
+                  </div>
+                ))}
+              </div>
+
               {file.tags.length > 0 && (
                 <div className="flex items-start gap-4">
                   <dt className="w-36 shrink-0 text-sm" style={{ color: "#8B9BB4" }}>Tags</dt>
@@ -201,47 +249,6 @@ export function FileDetailModal({
                 </div>
               )}
             </dl>
-          )}
-
-          {tab === "versions" && (
-            <div className="space-y-3">
-              {file.versions.length === 0 ? (
-                <p className="text-sm text-center py-8" style={{ color: "#8B9BB4" }}>No versions found</p>
-              ) : (
-                file.versions.map((version) => (
-                  <div key={version.id}
-                    className="flex items-center gap-4 rounded-xl p-4 border"
-                    style={{ background: "rgba(13,18,32,0.6)", borderColor: "#1A2338" }}>
-                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ background: "rgba(122,92,255,0.1)", border: "1px solid rgba(122,92,255,0.2)" }}>
-                      <GitBranch className="w-4 h-4" style={{ color: "#7A5CFF" }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-sm font-semibold text-white">V{version.versionNumber}</span>
-                        {version.versionNumber === file.currentVersion && (
-                          <span className="text-xs rounded-full px-2 py-0.5"
-                            style={{ background: "rgba(122,92,255,0.1)", color: "#7A5CFF", border: "1px solid rgba(122,92,255,0.25)" }}>
-                            Current
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs" style={{ color: "#8B9BB4" }}>
-                        {formatBytes(Number(version.size))} · {version.changeNote || "No note"}
-                      </p>
-                      <p className="text-xs mt-0.5" style={{ color: "#8B9BB4" }}>{formatDateTime(version.createdAt)}</p>
-                    </div>
-                    <button
-                      onClick={() => onDownload(version.versionNumber)}
-                      className="shrink-0 p-1.5 rounded-lg transition-colors"
-                      style={{ color: "#8B9BB4" }}
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
           )}
 
           {tab === "backups" && (
@@ -287,42 +294,47 @@ export function FileDetailModal({
             </div>
           )}
 
-          {tab === "replicas" && (
+          {tab === "versions" && (
             <div className="space-y-3">
-              {file.replicas.length === 0 ? (
+              {versionsLoading ? (
+                <div className="flex items-center justify-center py-10">
+                  <div className="w-6 h-6 rounded-full animate-spin"
+                    style={{ border: "2px solid #1A2338", borderTopColor: "#7A5CFF" }} />
+                </div>
+              ) : versions.length === 0 ? (
                 <div className="text-center py-8">
-                  <RefreshCw className="w-8 h-8 mx-auto mb-2" style={{ color: "#1A2338" }} />
-                  <p className="text-sm" style={{ color: "#8B9BB4" }}>No replicas yet</p>
-                  <button
-                    onClick={onReplicate}
-                    className="mt-3 text-xs underline transition-colors"
-                    style={{ color: "#FF3CF7" }}
-                  >
-                    Create replica now
-                  </button>
+                  <History className="w-8 h-8 mx-auto mb-2" style={{ color: "#1A2338" }} />
+                  <p className="text-sm" style={{ color: "#8B9BB4" }}>No version history found</p>
+                  <p className="text-xs mt-1" style={{ color: "#8B9BB4" }}>
+                    Make sure versioning is enabled on your S3 bucket
+                  </p>
                 </div>
               ) : (
-                file.replicas.map((replica) => (
-                  <div key={replica.id}
+                versions.map((v, i) => (
+                  <div key={v.versionId}
                     className="flex items-center gap-4 rounded-xl p-4 border"
-                    style={{ background: "rgba(13,18,32,0.6)", borderColor: "#1A2338" }}>
-                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                      style={{ background: "rgba(255,60,247,0.1)", border: "1px solid rgba(255,60,247,0.2)" }}>
-                      <RefreshCw className="w-4 h-4" style={{ color: "#FF3CF7" }} />
+                    style={{ background: "rgba(13,18,32,0.6)", borderColor: v.isLatest ? "rgba(122,92,255,0.3)" : "#1A2338" }}>
+                    <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold"
+                      style={v.isLatest
+                        ? { background: "rgba(122,92,255,0.15)", border: "1px solid rgba(122,92,255,0.3)", color: "#7A5CFF" }
+                        : { background: "rgba(139,155,180,0.08)", border: "1px solid #1A2338", color: "#8B9BB4" }}>
+                      v{versions.length - i}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
-                        {statusIcon[replica.status as keyof typeof statusIcon]}
-                        <span className="text-sm font-medium"
-                          style={{ color: statusText[replica.status] || "#C7D0E0" }}>
-                          {replica.status}
+                        <span className="text-sm font-medium text-white">
+                          {formatDateTime(new Date(v.lastModified))}
                         </span>
+                        {v.isLatest && (
+                          <span className="text-xs rounded-full px-2 py-0.5 font-medium"
+                            style={{ background: "rgba(122,92,255,0.15)", color: "#7A5CFF" }}>
+                            Latest
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1 text-xs" style={{ color: "#8B9BB4" }}>
-                        <MapPin className="w-3 h-3" />
-                        {replica.region} · {replica.s3Bucket}
-                      </div>
-                      <p className="text-xs mt-0.5" style={{ color: "#8B9BB4" }}>{formatDateTime(replica.createdAt)}</p>
+                      <p className="text-xs" style={{ color: "#8B9BB4" }}>
+                        {formatBytes(v.size)} · ID: {v.versionId.slice(0, 16)}…
+                      </p>
                     </div>
                   </div>
                 ))
@@ -339,7 +351,7 @@ export function FileDetailModal({
             style={{ background: "#0F1525", borderColor: "#1A2338" }}>
             <h3 className="text-white font-semibold mb-2">Delete File?</h3>
             <p className="text-sm mb-5" style={{ color: "#8B9BB4" }}>
-              This will permanently delete <strong className="text-white">{file.name}</strong> and all its versions. This action cannot be undone.
+              This will permanently delete <strong className="text-white">{file.name}</strong>. This action cannot be undone.
             </p>
             <div className="flex gap-3">
               <button
@@ -358,21 +370,6 @@ export function FileDetailModal({
             </div>
           </div>
         </div>
-      )}
-
-      {showVersionUpload && (
-        <VersionUploadModal
-          fileId={file.id}
-          fileName={file.name}
-          currentVersion={file.currentVersion}
-          onClose={() => setShowVersionUpload(false)}
-          onSuccess={() => {
-            setShowVersionUpload(false);
-            onRefresh();
-            onClose();
-            toast.success("New version uploaded!");
-          }}
-        />
       )}
     </div>
   );

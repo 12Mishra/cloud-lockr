@@ -209,31 +209,6 @@ export function ProfileSettings({ user }: ProfileSettingsProps) {
           </button>
         </form>
       </div>
-
-      {/* Security Info */}
-      <div className="rounded-2xl p-6 border" style={{ background: "#0F1525", borderColor: "#1A2338" }}>
-        <div className="flex items-center gap-2 mb-4">
-          <Shield className="w-4 h-4" style={{ color: "#7A5CFF" }} />
-          <h3 className="font-semibold text-white">Security</h3>
-        </div>
-        <div className="space-y-3">
-          {[
-            { label: "Authentication", value: "JWT Session (30 days)" },
-            { label: "Password Hashing", value: "bcrypt (12 rounds)" },
-            { label: "File Transfer", value: "AWS Presigned URLs (1 hour)" },
-            { label: "Account Role", value: user.role },
-          ].map((item) => (
-            <div key={item.label} className="flex items-center justify-between py-2 border-b last:border-0"
-              style={{ borderColor: "#1A2338" }}>
-              <span className="text-sm" style={{ color: "#8B9BB4" }}>{item.label}</span>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle className="w-3.5 h-3.5" style={{ color: "#00F0FF" }} />
-                <span className="text-sm text-white">{item.value}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

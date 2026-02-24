@@ -10,38 +10,26 @@ import {
   List,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatBytes, formatDateTime } from "@/lib/utils";
 import { FileCard } from "./file-card";
 import { FileRow } from "./file-row";
 import { FileDetailModal } from "./file-detail-modal";
 import { UploadModal } from "./upload-modal";
 
-interface FileVersion {
-  id: string;
-  versionNumber: number;
-  s3Key: string;
-  size: bigint;
-  changeNote?: string | null;
-  uploadedBy: string;
-  createdAt: Date;
-}
-
 interface FileItem {
   id: string;
   name: string;
-  originalName: string;
-  size: bigint;
+  size: string;
   mimeType: string;
   description?: string | null;
   tags: string[];
-  currentVersion: number;
   status: string;
+  s3Key: string;
+  s3Bucket: string;
   createdAt: Date;
   updatedAt: Date;
-  versions: FileVersion[];
   backups: { id: string; status: string; region: string; s3Bucket: string; createdAt: Date }[];
-  replicas: { id: string; status: string; region: string; s3Bucket: string; createdAt: Date }[];
-  _count: { versions: number; backups: number; replicas: number };
+  _count: { backups: number };
+  replicaBucket: string | null;
 }
 
 interface FileManagerProps {
@@ -104,10 +92,9 @@ export function FileManager({ userId }: FileManagerProps) {
     }
   }
 
-  async function handleDownload(fileId: string, fileName: string, version?: number) {
+  async function handleDownload(fileId: string) {
     try {
-      const params = version ? `?version=${version}` : "";
-      const res = await fetch(`/api/files/${fileId}/download${params}`);
+      const res = await fetch(`/api/files/${fileId}/download`);
       if (!res.ok) throw new Error("Download failed");
       const { url } = await res.json();
       window.open(url, "_blank");
@@ -125,17 +112,6 @@ export function FileManager({ userId }: FileManagerProps) {
       fetchFiles(search, page);
     } catch {
       toast.error("Failed to create backup");
-    }
-  }
-
-  async function handleReplicate(fileId: string) {
-    try {
-      const res = await fetch(`/api/files/${fileId}/replicate`, { method: "POST" });
-      if (!res.ok) throw new Error("Replication failed");
-      toast.success("Replication initiated! Check file details for status.");
-      fetchFiles(search, page);
-    } catch {
-      toast.error("Failed to replicate file");
     }
   }
 
@@ -226,7 +202,7 @@ export function FileManager({ userId }: FileManagerProps) {
             style={{ borderColor: "#1A2338", color: "#8B9BB4" }}>
             <div className="col-span-5">Name</div>
             <div className="col-span-2">Size</div>
-            <div className="col-span-2">Versions</div>
+            <div className="col-span-2">Status</div>
             <div className="col-span-2">Modified</div>
             <div className="col-span-1">Actions</div>
           </div>
@@ -237,9 +213,8 @@ export function FileManager({ userId }: FileManagerProps) {
                 file={file}
                 onSelect={() => setSelectedFile(file)}
                 onDelete={() => handleDelete(file.id)}
-                onDownload={() => handleDownload(file.id, file.originalName)}
+                onDownload={() => handleDownload(file.id)}
                 onBackup={() => handleBackup(file.id)}
-                onReplicate={() => handleReplicate(file.id)}
               />
             ))}
           </div>
@@ -252,9 +227,8 @@ export function FileManager({ userId }: FileManagerProps) {
               file={file}
               onSelect={() => setSelectedFile(file)}
               onDelete={() => handleDelete(file.id)}
-              onDownload={() => handleDownload(file.id, file.originalName)}
+              onDownload={() => handleDownload(file.id)}
               onBackup={() => handleBackup(file.id)}
-              onReplicate={() => handleReplicate(file.id)}
             />
           ))}
         </div>
@@ -291,9 +265,8 @@ export function FileManager({ userId }: FileManagerProps) {
           file={selectedFile}
           onClose={() => setSelectedFile(null)}
           onDelete={() => handleDelete(selectedFile.id)}
-          onDownload={(version) => handleDownload(selectedFile.id, selectedFile.originalName, version)}
+          onDownload={() => handleDownload(selectedFile.id)}
           onBackup={() => handleBackup(selectedFile.id)}
-          onReplicate={() => handleReplicate(selectedFile.id)}
           onRefresh={() => fetchFiles(search, page)}
         />
       )}

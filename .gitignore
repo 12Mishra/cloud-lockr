@@ -40,10 +40,6 @@ next-env.d.ts
 # prisma
 prisma/migrations/
 
-api/
-app/dashboard/
 
 /.claude
 
-lib/s3.ts
-lib/utils.ts

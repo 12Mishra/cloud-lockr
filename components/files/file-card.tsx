@@ -11,7 +11,6 @@ import {
   MoreVertical,
   Download,
   Database,
-  RefreshCw,
   Trash2,
 } from "lucide-react";
 import { formatBytes, formatDate, getFileIcon } from "@/lib/utils";
@@ -21,18 +20,15 @@ interface FileCardProps {
   file: {
     id: string;
     name: string;
-    size: bigint;
+    size: string;
     mimeType: string;
-    currentVersion: number;
-    createdAt: Date;
     updatedAt: Date;
-    _count: { versions: number; backups: number; replicas: number };
+    _count: { backups: number };
   };
   onSelect: () => void;
   onDelete: () => void;
   onDownload: () => void;
   onBackup: () => void;
-  onReplicate: () => void;
 }
 
 const iconMap: Record<string, React.ElementType> = {
@@ -53,7 +49,6 @@ export function FileCard({
   onDelete,
   onDownload,
   onBackup,
-  onReplicate,
 }: FileCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const iconType = getFileIcon(file.mimeType);
@@ -104,15 +99,6 @@ export function FileCard({
                 >
                   <Database className="w-3.5 h-3.5" /> Backup
                 </button>
-                <button
-                  onClick={() => { onReplicate(); setMenuOpen(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs transition-colors"
-                  style={{ color: "#C7D0E0" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(122,92,255,0.1)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Replicate
-                </button>
                 <div className="border-t my-1" style={{ borderColor: "#1A2338" }} />
                 <button
                   onClick={() => { onDelete(); setMenuOpen(false); }}
@@ -133,20 +119,10 @@ export function FileCard({
         <p className="text-xs mb-3" style={{ color: "#8B9BB4" }}>{formatBytes(Number(file.size))}</p>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5"
-            style={{ background: "rgba(122,92,255,0.1)", color: "#7A5CFF", border: "1px solid rgba(122,92,255,0.25)" }}>
-            V{file.currentVersion}
-          </span>
           {file._count.backups > 0 && (
             <span className="inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5"
               style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.25)" }}>
               {file._count.backups}B
-            </span>
-          )}
-          {file._count.replicas > 0 && (
-            <span className="inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5"
-              style={{ background: "rgba(255,60,247,0.1)", color: "#FF3CF7", border: "1px solid rgba(255,60,247,0.25)" }}>
-              {file._count.replicas}R
             </span>
           )}
         </div>

@@ -10,10 +10,8 @@ import {
   Code,
   Download,
   Database,
-  RefreshCw,
   Trash2,
   MoreVertical,
-  GitBranch,
 } from "lucide-react";
 import { formatBytes, formatDateTime, getFileIcon } from "@/lib/utils";
 import { useState } from "react";
@@ -22,17 +20,15 @@ interface FileRowProps {
   file: {
     id: string;
     name: string;
-    size: bigint;
+    size: string;
     mimeType: string;
-    currentVersion: number;
     updatedAt: Date;
-    _count: { versions: number; backups: number; replicas: number };
+    _count: { backups: number };
   };
   onSelect: () => void;
   onDelete: () => void;
   onDownload: () => void;
   onBackup: () => void;
-  onReplicate: () => void;
 }
 
 const iconMap: Record<string, React.ElementType> = {
@@ -53,7 +49,6 @@ export function FileRow({
   onDelete,
   onDownload,
   onBackup,
-  onReplicate,
 }: FileRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const iconType = getFileIcon(file.mimeType);
@@ -85,21 +80,10 @@ export function FileRow({
 
       <div className="col-span-2">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1 text-xs rounded-full px-2 py-0.5"
-            style={{ background: "rgba(122,92,255,0.1)", color: "#7A5CFF", border: "1px solid rgba(122,92,255,0.25)" }}>
-            <GitBranch className="w-2.5 h-2.5" />
-            V{file.currentVersion}
-          </span>
           {file._count.backups > 0 && (
             <span className="text-xs rounded-full px-1.5 py-0.5"
               style={{ background: "rgba(0,240,255,0.1)", color: "#00F0FF", border: "1px solid rgba(0,240,255,0.25)" }}>
               {file._count.backups}B
-            </span>
-          )}
-          {file._count.replicas > 0 && (
-            <span className="text-xs rounded-full px-1.5 py-0.5"
-              style={{ background: "rgba(255,60,247,0.1)", color: "#FF3CF7", border: "1px solid rgba(255,60,247,0.25)" }}>
-              {file._count.replicas}R
             </span>
           )}
         </div>
@@ -149,15 +133,6 @@ export function FileRow({
                   onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                 >
                   <Database className="w-3.5 h-3.5" /> Backup
-                </button>
-                <button
-                  onClick={() => { onReplicate(); setMenuOpen(false); }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs transition-colors"
-                  style={{ color: "#C7D0E0" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(122,92,255,0.1)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> Replicate
                 </button>
                 <div className="border-t my-1" style={{ borderColor: "#1A2338" }} />
                 <button
