@@ -8,8 +8,6 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Upload } from "@aws-sdk/lib-storage";
 import { Readable } from "stream";
 
-// ─── S3 Clients ──────────────────────────────────────────────────────────────
-
 const credentials = {
   accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
   secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
@@ -31,18 +29,11 @@ export const s3ReplicaClient = new S3Client({
   credentials,
 });
 
-// ─── Bucket Names ─────────────────────────────────────────────────────────────
 
 export const PRIMARY_BUCKET = process.env.AWS_S3_BUCKET_NAME!;
 export const BACKUP_BUCKET = process.env.AWS_S3_BACKUP_BUCKET!;
 export const REPLICA_BUCKET = process.env.AWS_S3_REPLICA_BUCKET ?? null;
 
-// ─── Key Generation ───────────────────────────────────────────────────────────
-
-/**
- * Sanitize a display name into a valid S3 folder name.
- * "Abhyuday Mishra" → "abhyuday-mishra"
- */
 export function sanitizeUsername(name: string): string {
   return name
     .toLowerCase()
@@ -51,11 +42,6 @@ export function sanitizeUsername(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-/**
- * Generate the S3 key for a file.
- * This key is CONSTANT — S3 versioning tracks history.
- * Format: {sanitizedUsername}/{fileId}/{originalName}
- */
 export function generateS3Key(
   username: string,
   fileId: string,
@@ -64,8 +50,6 @@ export function generateS3Key(
   const folder = sanitizeUsername(username) || fileId;
   return `${folder}/${fileId}/${originalName}`;
 }
-
-// ─── Upload ───────────────────────────────────────────────────────────────────
 
 export async function uploadToS3(
   client: S3Client,
@@ -88,11 +72,6 @@ export async function uploadToS3(
   await upload.done();
 }
 
-// ─── Download ─────────────────────────────────────────────────────────────────
-
-/**
- * Generate a presigned download URL for the latest version of a file.
- */
 export async function getDownloadUrl(
   client: S3Client,
   bucket: string,
@@ -108,12 +87,7 @@ export async function getDownloadUrl(
   return getSignedUrl(client, command, { expiresIn });
 }
 
-// ─── Delete ───────────────────────────────────────────────────────────────────
 
-/**
- * Delete the latest version of an object.
- * With versioning enabled this creates a delete marker (soft delete in S3).
- */
 export async function deleteFromS3(
   client: S3Client,
   bucket: string,
@@ -122,8 +96,6 @@ export async function deleteFromS3(
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }
 
-// ─── List Versions ────────────────────────────────────────────────────────────
-
 export interface S3Version {
   versionId: string;
   lastModified: Date;
@@ -131,9 +103,7 @@ export interface S3Version {
   isLatest: boolean;
 }
 
-/**
- * List all versions of an object from S3 (requires versioning enabled on bucket).
- */
+
 export async function listS3Versions(
   client: S3Client,
   bucket: string,
@@ -153,11 +123,7 @@ export async function listS3Versions(
     .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
 }
 
-// ─── Copy (for Backup) ────────────────────────────────────────────────────────
 
-/**
- * Copy the latest version of an object from primary to backup bucket.
- */
 export async function copyToS3(
   sourceClient: S3Client,
   sourceBucket: string,

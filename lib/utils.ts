@@ -64,7 +64,6 @@ export function generateChecksum(buffer: Buffer): string {
   return crypto.createHash("md5").update(buffer).digest("hex");
 }
 
-// Converts BigInt `size` to string so NextResponse.json() can serialize it
 export function serializeFile<T extends { size: bigint }>(
   file: T
 ): Omit<T, "size"> & { size: string } {

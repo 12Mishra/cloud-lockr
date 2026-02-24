@@ -33,6 +33,7 @@ interface FileDetailModalProps {
     tags: string[];
     createdAt: Date;
     updatedAt: Date;
+    s3Bucket: string;
     backups: { id: string; status: string; region: string; createdAt: Date; s3Bucket: string }[];
     _count: { backups: number };
     replicaBucket: string | null;
